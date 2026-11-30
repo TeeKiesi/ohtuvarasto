@@ -5,3 +5,4 @@ __pycache__
 *.tmp
 .coverage
 htmlcov
+opencode.json
