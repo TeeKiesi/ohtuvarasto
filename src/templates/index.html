@@ -1,0 +1,44 @@
+{% extends "base.html" %}
+
+{% block content %}
+<h2>Varastot</h2>
+
+{% if warehouses %}
+<table>
+    <thead>
+        <tr>
+            <th>Nimi</th>
+            <th>Saldo</th>
+            <th>Tilavuus</th>
+            <th>Vapaata tilaa</th>
+        </tr>
+    </thead>
+    <tbody>
+        {% for warehouse in warehouses %}
+        <tr>
+            <td>
+                <a href="{{ url_for('routes.warehouse', warehouse_id=warehouse.id) }}">
+                    {{ warehouse.nimi }}
+                </a>
+            </td>
+            <td>{{ warehouse.varasto.saldo }}</td>
+            <td>{{ warehouse.varasto.tilavuus }}</td>
+            <td>{{ warehouse.varasto.paljonko_mahtuu() }}</td>
+        </tr>
+        {% endfor %}
+    </tbody>
+</table>
+{% else %}
+<p>Varastoja ei ole vielä luotu.</p>
+{% endif %}
+
+<h2>Luo uusi varasto</h2>
+<form action="{{ url_for('routes.create_warehouse') }}" method="post">
+    <label for="nimi">Nimi</label>
+    <input type="text" id="nimi" name="nimi" required>
+    <label for="tilavuus">Tilavuus</label>
+    <input type="number" id="tilavuus" name="tilavuus"
+           step="any" min="0" required>
+    <button type="submit">Luo varasto</button>
+</form>
+{% endblock %}

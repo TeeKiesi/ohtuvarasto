@@ -5,3 +5,5 @@ __pycache__
 *.tmp
 .coverage
 htmlcov
+opencode.json
+warehouses.sqlite3

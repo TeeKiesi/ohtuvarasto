@@ -1,0 +1,29 @@
+{% extends "base.html" %}
+
+{% block content %}
+<h2>{{ warehouse.nimi }}</h2>
+
+<p>Saldo: {{ warehouse.varasto.saldo }}</p>
+<p>Tilavuus: {{ warehouse.varasto.tilavuus }}</p>
+<p>Vapaata tilaa: {{ warehouse.varasto.paljonko_mahtuu() }}</p>
+
+<h3>Lisää tavaraa</h3>
+<form action="{{ url_for('routes.add_items', warehouse_id=warehouse.id) }}"
+      method="post">
+    <label for="maara">Määrä</label>
+    <input type="number" id="maara" name="maara"
+           step="any" min="0" required>
+    <button type="submit">Lisää</button>
+</form>
+
+<h3>Ota tavaraa</h3>
+<form action="{{ url_for('routes.remove_items', warehouse_id=warehouse.id) }}"
+      method="post">
+    <label for="poistettava">Määrä</label>
+    <input type="number" id="poistettava" name="maara"
+           step="any" min="0" required>
+    <button type="submit">Ota</button>
+</form>
+
+<p><a href="{{ url_for('routes.index') }}">Takaisin varastolistaan</a></p>
+{% endblock %}
