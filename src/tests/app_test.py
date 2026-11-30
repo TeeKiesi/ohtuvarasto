@@ -3,8 +3,8 @@ from app import create_app
 
 
 @pytest.fixture
-def app():
-    application = create_app()
+def app(tmp_path):
+    application = create_app(database_path=tmp_path / "warehouses.sqlite3")
     application.config.update({"TESTING": True})
     return application
 
@@ -135,3 +135,20 @@ def test_tuntemattomasta_varastosta_ei_oteta(client):
     response = client.post("/warehouses/999/remove", data={"maara": "5"})
 
     assert response.status_code == 404
+
+
+def test_varastot_sailyvat_sovelluksen_uudelleenkaynnistyessa(
+    client, app, tmp_path
+):
+    _create_warehouse(client, "Mehuvarasto", 100)
+    warehouse_id = app.repository.all()[0]["id"]
+    client.post(f"/warehouses/{warehouse_id}/add", data={"maara": "25"})
+
+    restarted_app = create_app(database_path=tmp_path / "warehouses.sqlite3")
+    restarted_app.config.update({"TESTING": True})
+    response = restarted_app.test_client().get("/")
+    text = response.get_data(as_text=True)
+
+    assert response.status_code == 200
+    assert "Mehuvarasto" in text
+    assert "25.0" in text

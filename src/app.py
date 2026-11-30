@@ -1,3 +1,7 @@
+from contextlib import contextmanager
+from pathlib import Path
+import sqlite3
+
 from flask import (
     Blueprint,
     Flask,
@@ -11,19 +15,71 @@ from varasto import Varasto
 
 
 class WarehouseRepository:
-    def __init__(self):
+    def __init__(self, database_path):
+        self._database_path = Path(database_path)
         self._warehouses = {}
-        self._next_id = 1
+        self._initialize_database()
+        self._load_warehouses()
+
+    @contextmanager
+    def _connect(self):
+        connection = sqlite3.connect(self._database_path)
+        try:
+            yield connection
+            connection.commit()
+        except Exception:
+            connection.rollback()
+            raise
+        finally:
+            connection.close()
+
+    def _initialize_database(self):
+        with self._connect() as connection:
+            connection.execute(
+                """
+                CREATE TABLE IF NOT EXISTS warehouses (
+                    id INTEGER PRIMARY KEY AUTOINCREMENT,
+                    nimi TEXT NOT NULL,
+                    tilavuus REAL NOT NULL,
+                    saldo REAL NOT NULL
+                )
+                """
+            )
+
+    def _load_warehouses(self):
+        with self._connect() as connection:
+            rows = connection.execute(
+                "SELECT id, nimi, tilavuus, saldo FROM warehouses ORDER BY id"
+            ).fetchall()
+        for warehouse_id, nimi, tilavuus, saldo in rows:
+            self._warehouses[warehouse_id] = {
+                "id": warehouse_id,
+                "nimi": nimi,
+                "varasto": Varasto(tilavuus, saldo),
+            }
 
     def create(self, nimi, tilavuus):
-        warehouse_id = self._next_id
-        self._next_id += 1
+        with self._connect() as connection:
+            cursor = connection.execute(
+                "INSERT INTO warehouses (nimi, tilavuus, saldo) "
+                "VALUES (?, ?, ?)",
+                (nimi, tilavuus, 0.0),
+            )
+            warehouse_id = cursor.lastrowid
         self._warehouses[warehouse_id] = {
             "id": warehouse_id,
             "nimi": nimi,
             "varasto": Varasto(tilavuus),
         }
         return warehouse_id
+
+    def save(self, warehouse_id):
+        item = self._warehouses[warehouse_id]
+        with self._connect() as connection:
+            connection.execute(
+                "UPDATE warehouses SET saldo = ? WHERE id = ?",
+                (item["varasto"].saldo, warehouse_id),
+            )
 
     def all(self):
         return list(self._warehouses.values())
@@ -73,6 +129,7 @@ def add_items(warehouse_id):
         return "Varastoa ei löytynyt", 404
     maara = _parse_amount(request.form.get("maara"))
     item["varasto"].lisaa_varastoon(maara)
+    current_app.repository.save(warehouse_id)
     return redirect(url_for("routes.warehouse", warehouse_id=warehouse_id))
 
 
@@ -83,12 +140,17 @@ def remove_items(warehouse_id):
         return "Varastoa ei löytynyt", 404
     maara = _parse_amount(request.form.get("maara"))
     item["varasto"].ota_varastosta(maara)
+    current_app.repository.save(warehouse_id)
     return redirect(url_for("routes.warehouse", warehouse_id=warehouse_id))
 
 
-def create_app():
+def create_app(database_path=None):
     app = Flask(__name__)
-    app.repository = WarehouseRepository()
+    if database_path is None:
+        database_path = (
+            Path(__file__).resolve().parent.parent / "warehouses.sqlite3"
+        )
+    app.repository = WarehouseRepository(database_path)
     app.register_blueprint(routes)
     return app
 

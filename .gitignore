@@ -6,3 +6,4 @@ __pycache__
 .coverage
 htmlcov
 opencode.json
+warehouses.sqlite3
